@@ -14,11 +14,8 @@ use std::sync::{LazyLock, Mutex};
 
 use serde::{Deserialize, Serialize};
 
-mod input;
-pub(crate) use input::install_key_context;
-
 pub(crate) fn recording_key(down: bool) -> Option<(&'static str, [bool; 4])> {
-    let event = input::current(down)?;
+    let event = gpui_kit::gpui::current_windows_key_event().filter(|event| event.down == down)?;
     let key = TABLE.keys.iter().find(|key| key.vk == event.vk)?;
     Some((&key.code, [event.ctrl, event.alt, event.shift, event.win]))
 }
@@ -935,5 +932,47 @@ mod tests {
         assert_eq!(error, HotkeyError::SaveFailed);
         assert!(fake.registered.is_empty());
         assert!(hotkey.suspended);
+    }
+
+    #[test]
+    fn recording_key_reads_windows_key_event_for_down_and_up() {
+        use gpui_kit::gpui::{WindowsKeyEvent, with_windows_key_event};
+
+        assert!(recording_key(true).is_none());
+        assert!(recording_key(false).is_none());
+
+        for (vk, expected) in [(0x30, "Digit0"), (0x60, "Numpad0"), (0x6e, "NumpadDecimal")] {
+            let down_event = WindowsKeyEvent {
+                vk,
+                down: true,
+                ctrl: true,
+                alt: true,
+                shift: false,
+                win: false,
+            };
+            let up_event = WindowsKeyEvent {
+                down: false,
+                ..down_event
+            };
+            with_windows_key_event(down_event, || {
+                assert_eq!(
+                    recording_key(true),
+                    Some((expected, [true, true, false, false]))
+                );
+                assert_eq!(recording_key(false), None);
+                with_windows_key_event(up_event, || {
+                    assert_eq!(
+                        recording_key(false),
+                        Some((expected, [true, true, false, false]))
+                    );
+                    assert_eq!(recording_key(true), None);
+                });
+                assert_eq!(
+                    recording_key(true),
+                    Some((expected, [true, true, false, false]))
+                );
+            });
+            assert!(recording_key(true).is_none());
+        }
     }
 }

@@ -1,10 +1,12 @@
 mod app_menu;
 mod argus_graphics;
+mod argus_key_event;
 mod keyboard;
 mod keystroke;
 mod platform_info;
 
 pub use argus_graphics::*;
+pub use argus_key_event::*;
 
 #[cfg(all(target_os = "linux", feature = "wayland"))]
 #[expect(missing_docs)]

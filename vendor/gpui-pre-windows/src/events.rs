@@ -42,6 +42,9 @@ pub(crate) const SCROLL_COPY_TIMER_ID: usize = 2;
 #[cfg(test)]
 mod paint_tests;
 
+#[path = "key_event_context.rs"]
+mod key_event_context;
+use key_event_context::with_key_event;
 #[path = "paint_messages.rs"]
 mod paint_messages;
 use paint_messages::acknowledge_hidden_paint;
@@ -483,7 +486,7 @@ impl WindowsWindowInner {
         })?;
         let mut func = self.state.callbacks.input.take()?;
 
-        func(input);
+        with_key_event(wparam, false, || func(input));
         self.state.callbacks.input.set(Some(func));
 
         // Always return 0 to indicate that the message was handled, so we could properly handle `ModifiersChanged` event.
@@ -512,7 +515,7 @@ impl WindowsWindowInner {
             return Some(1);
         };
 
-        let handled = !func(input).propagate;
+        let handled = !with_key_event(wparam, true, || func(input)).propagate;
 
         self.state.callbacks.input.set(Some(func));
 
@@ -530,7 +533,7 @@ impl WindowsWindowInner {
             return Some(1);
         };
 
-        let handled = !func(input).propagate;
+        let handled = !with_key_event(wparam, false, || func(input)).propagate;
         self.state.callbacks.input.set(Some(func));
 
         if handled { Some(0) } else { Some(1) }
